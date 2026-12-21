@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  check:
+    name: Format, clippy, and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<COMMIT_SHA> # <TAG>
+
+      - uses: dtolnay/rust-toolchain@<COMMIT_SHA> # <TAG>
+
+      - uses: Swatinem/rust-cache@<COMMIT_SHA> # <TAG>
+        with:
+          shared-key: workspace
+
+      - uses: taiki-e/install-action@<COMMIT_SHA> # <TAG>
+        with:
+          tool: nextest@<NEXTEST_VERSION>
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Run tests
+        run: cargo nextest run --locked --workspace --profile ci
+
+      # Keep only when doctests exist (nextest does not execute doctests):
+      # - name: Run doctests
+      #   run: cargo test --doc --locked --workspace
